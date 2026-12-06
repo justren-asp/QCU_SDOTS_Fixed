@@ -1,4 +1,8 @@
-﻿Imports System.Drawing
+﻿' MainDashboardForm.vb
+' main window: left menu, the overview cards + recent records, CSV export, logout.
+' the other screens (Log Offense, Sanctions, Search, Clearance, Maintenance) open inside panelContentHost.
+
+Imports System.Drawing
 Imports System.IO
 Imports System.Text
 Imports System.Data.SQLite
@@ -8,14 +12,46 @@ Public Class MainDashboardForm
     Private currentUserControl As UserControl = Nothing
     Private isLoggingOut As Boolean = False
 
+    ' runs when the dashboard opens
     Private Sub MainDashboardForm_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         lblFormTitle.UseMnemonic = False
         ConfigureGridAppearance()
+        ApplyUserAccess()
         SetActiveNavButton(btnNavDashboard)
         RefreshDashboardOverview()
     End Sub
 
-    ' Applies shared slate and navy grid styling across modules
+    ' shows / hides things depending on who logged in
+    Private Sub ApplyUserAccess()
+        ' only the admin sees the Maintenance button
+        btnNavMaintenance.Visible = Session.IsAdmin
+
+        If SqliteDatabase.IsMemoryMode Then ShowOfflineBanner()
+    End Sub
+
+    ' red tag in the top bar, shown when we are using the temporary in-memory data
+    Private Sub ShowOfflineBanner()
+        Dim banner As New Label()
+        banner.Text = "OFFLINE - temporary data (not saved)"
+        banner.AutoSize = True
+        banner.Font = New System.Drawing.Font("Segoe UI", 8.5!, System.Drawing.FontStyle.Bold)
+        banner.ForeColor = Color.FromArgb(185, 28, 28)
+        banner.BackColor = Color.FromArgb(254, 226, 226)
+        banner.Padding = New Padding(6, 3, 6, 3)
+        banner.Anchor = AnchorStyles.Top Or AnchorStyles.Right
+
+        Dim bannerWidth As Integer = banner.GetPreferredSize(New System.Drawing.Size(0, 0)).Width
+        banner.Location = New Point(panelTopBar.ClientSize.Width - bannerWidth - 24, 40)
+
+        ' hover to see why the database file failed
+        Dim tip As New ToolTip()
+        tip.SetToolTip(banner, "Reason: " & SqliteDatabase.MemoryModeReason)
+
+        panelTopBar.Controls.Add(banner)
+        banner.BringToFront()
+    End Sub
+
+    ' colors and fonts of the recent records grid
     Private Sub ConfigureGridAppearance()
         dgvRecentLogs.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(248, 250, 252)
         dgvRecentLogs.ColumnHeadersDefaultCellStyle.ForeColor = Color.FromArgb(51, 65, 85)
@@ -30,14 +66,15 @@ Public Class MainDashboardForm
         dgvRecentLogs.DefaultCellStyle.SelectionForeColor = Color.FromArgb(15, 23, 42)
     End Sub
 
-    ' Highlights the active sidebar navigation button
+    ' makes the clicked menu button blue, the others navy
     Private Sub SetActiveNavButton(activeBtn As Button)
         Dim navButtons As Button() = {
             btnNavDashboard,
             btnNavLogOffense,
             btnNavSanctions,
             btnNavSearch,
-            btnNavClearance
+            btnNavClearance,
+            btnNavMaintenance
         }
 
         For Each btn As Button In navButtons
@@ -51,7 +88,7 @@ Public Class MainDashboardForm
         Next
     End Sub
 
-    ' Pulls non-header controls up so hiding panelHeader leaves no empty gap
+    ' hides the header of a hosted screen and moves its controls up (no empty gap)
     Private Sub PullHostedControlsUp(uc As UserControl)
         Dim headerCtrl As Control = uc.Controls.Find("panelHeader", True).FirstOrDefault()
         If headerCtrl IsNot Nothing Then
@@ -82,7 +119,7 @@ Public Class MainDashboardForm
         Next
     End Sub
 
-    ' Hosts a UserControl inside panelContentHost without duplicate headers or top blank space
+    ' swaps the current screen inside panelContentHost
     Private Sub ShowUserControl(uc As UserControl, titleText As String, subtitleText As String)
         lblFormTitle.Text = titleText
         lblFormSubtitle.Text = subtitleText
@@ -101,6 +138,7 @@ Public Class MainDashboardForm
         currentUserControl.BringToFront()
     End Sub
 
+    ' shows the overview cards and recent records again
     Public Sub RefreshDashboardOverview()
         lblFormTitle.Text = "Disciplinary Dashboard"
         lblFormSubtitle.Text = "Monitor active student offenses, sanction progress, and clearance readiness."
@@ -122,6 +160,7 @@ Public Class MainDashboardForm
         End Try
     End Sub
 
+    ' the 4 numbers on top (total logs, pending, cleared, overdue)
     Private Sub LoadOverviewCounts()
         Using conn As SQLiteConnection = GetConnection()
             Using cmd As New SQLiteCommand("SELECT COUNT(*) FROM offense_logs WHERE record_status = 'Active'", conn)
@@ -142,7 +181,7 @@ Public Class MainDashboardForm
         End Using
     End Sub
 
-    ' Loads recent offense/sanction rows using s.section instead of year_level
+    ' fills the recent records grid (latest 25)
     Private Sub LoadRecentRecords()
         Using conn As SQLiteConnection = GetConnection()
             Dim sql As String = "SELECT o.log_id, s.student_id, " &
@@ -174,6 +213,7 @@ Public Class MainDashboardForm
         End Using
     End Sub
 
+    ' colors the status text in the grid
     Private Sub StyleStatusCells()
         For Each row As DataGridViewRow In dgvRecentLogs.Rows
             Dim statusText As String = Convert.ToString(row.Cells("colRecentStatus").Value)
@@ -190,7 +230,7 @@ Public Class MainDashboardForm
         Next
     End Sub
 
-    ' Exports disciplinary records (SQLite)
+    ' gets all active records for the CSV export
     Private Function GetExportRecordsTable() As DataTable
         Dim dt As New DataTable()
 
@@ -219,6 +259,7 @@ Public Class MainDashboardForm
         Return dt
     End Function
 
+    ' EXPORT: asks where to save, then writes the CSV file
     Private Sub ExportRecordsToCsv()
         Try
             Dim dt As DataTable = GetExportRecordsTable()
@@ -245,43 +286,61 @@ Public Class MainDashboardForm
         End Try
     End Sub
 
+    ' puts quotes around a value so commas don't break the CSV
     Private Function EscapeCsvField(value As String) As String
         If value Is Nothing Then value = ""
         Dim escaped As String = value.Replace("""", """""")
         Return $"""{escaped}"""
     End Function
 
+    ' MENU: dashboard overview
     Private Sub btnNavDashboard_Click(sender As Object, e As EventArgs) Handles btnNavDashboard.Click
         SetActiveNavButton(btnNavDashboard)
         RefreshDashboardOverview()
     End Sub
 
+    ' MENU: log offense
     Private Sub btnNavLogOffense_Click(sender As Object, e As EventArgs) Handles btnNavLogOffense.Click
         SetActiveNavButton(btnNavLogOffense)
         ShowUserControl(New UcLogOffense(), "Log Student Offense", "Record student infractions, warning levels, and sanctions.")
     End Sub
 
+    ' MENU: sanction tracker
     Private Sub btnNavSanctions_Click(sender As Object, e As EventArgs) Handles btnNavSanctions.Click
         SetActiveNavButton(btnNavSanctions)
         ShowUserControl(New UcSanctionTracker(), "Active Sanction Monitoring & Reconciliation", "Track active sanctions, update student progress, and manage reconciliation status.")
     End Sub
 
+    ' MENU: search records
     Private Sub btnNavSearch_Click(sender As Object, e As EventArgs) Handles btnNavSearch.Click
         SetActiveNavButton(btnNavSearch)
         ShowUserControl(New UcSearchRecords(), "Search Disciplinary Records", "Search logged student infractions by ID, name, department, offense, or sanction status.")
     End Sub
 
+    ' MENU: clearance generator
     Private Sub btnNavClearance_Click(sender As Object, e As EventArgs) Handles btnNavClearance.Click
         SetActiveNavButton(btnNavClearance)
         ShowUserControl(New UcClearanceGenerator(), "Disciplinary Clearance Generator", "Verify disciplinary clearance eligibility and print the official Clearance Certificate document.")
     End Sub
 
+    ' MENU: maintenance (admin only)
+    Private Sub btnNavMaintenance_Click(sender As Object, e As EventArgs) Handles btnNavMaintenance.Click
+        If Not Session.IsAdmin Then
+            MessageBox.Show("Only the administrator can open Maintenance.", "Access Denied", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+            Return
+        End If
+
+        SetActiveNavButton(btnNavMaintenance)
+        ShowUserControl(New UcMaintenance(), "Maintenance", "Add students, update courses, and manage user accounts.")
+    End Sub
+
+    ' export button
     Private Sub btnExportCsv_Click(sender As Object, e As EventArgs) Handles btnExportCsv.Click
         ExportRecordsToCsv()
     End Sub
 
-    ' Returns to the login screen. The login form is only hidden while the dashboard is open,
-    ' so we reuse it instead of creating a second one.
+    ' LOGOUT: ask first, clear the session, go back to the login screen
+    ' (the login form was only hidden, so we show the same one again)
     Private Sub btnLogout_Click(sender As Object, e As EventArgs) Handles btnLogout.Click
         If MessageBox.Show("Are you sure you want to log out?", "Log Out",
                            MessageBoxButtons.YesNo, MessageBoxIcon.Question) <> DialogResult.Yes Then
@@ -289,6 +348,7 @@ Public Class MainDashboardForm
         End If
 
         isLoggingOut = True
+        Session.EndSession()
         Dim login As LoginForm = Application.OpenForms.OfType(Of LoginForm)().FirstOrDefault()
         If login Is Nothing Then login = New LoginForm()
         login.PrepareForNewLogin()
@@ -297,7 +357,7 @@ Public Class MainDashboardForm
         Me.Close()
     End Sub
 
-    ' Closing the dashboard with the window X must end the app (the login form is just hidden).
+    ' closing the window with X must close the whole app (the login form is only hidden)
     Private Sub MainDashboardForm_FormClosed(sender As Object, e As FormClosedEventArgs) Handles MyBase.FormClosed
         If Not isLoggingOut Then Application.Exit()
     End Sub

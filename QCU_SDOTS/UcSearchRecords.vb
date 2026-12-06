@@ -1,8 +1,12 @@
-﻿Imports System.Drawing
+﻿' UcSearchRecords.vb
+' Search Records screen: type something and/or pick a filter, the grid shows the matches.
+
+Imports System.Drawing
 Imports System.Data.SQLite
 
 Public Class UcSearchRecords
 
+    ' runs when the screen opens
     Private Sub UcSearchRecords_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         lblTitle.UseMnemonic = False
         AdjustLayoutForHostedHeader()
@@ -18,7 +22,7 @@ Public Class UcSearchRecords
         End Try
     End Sub
 
-    ' Pulls top-level panels up when hosted inside MainDashboardForm so no blank gap appears
+    ' moves the controls up because the header is hidden
     Private Sub AdjustLayoutForHostedHeader()
         If panelHeader Is Nothing OrElse panelHeader.Visible Then Return
 
@@ -33,7 +37,7 @@ Public Class UcSearchRecords
         Next
     End Sub
 
-    ' Applies the shared slate and navy styling to the results DataGridView
+    ' colors and fonts of the grid
     Private Sub ConfigureGridAppearance()
         dgvRecords.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(248, 250, 252)
         dgvRecords.ColumnHeadersDefaultCellStyle.ForeColor = Color.FromArgb(51, 65, 85)
@@ -48,7 +52,7 @@ Public Class UcSearchRecords
         dgvRecords.DefaultCellStyle.SelectionForeColor = Color.FromArgb(15, 23, 42)
     End Sub
 
-    ' Populates category and sanction status filter dropdowns
+    ' fills the category and status filter dropdowns
     Private Sub LoadFilterOptions()
         cboFilterCategory.Items.Clear()
         cboFilterCategory.Items.Add("All Categories")
@@ -65,7 +69,7 @@ Public Class UcSearchRecords
         cboFilterStatus.SelectedIndex = 0
     End Sub
 
-    ' Owner-draws combo items to match the modern navy selection style used across forms
+    ' custom drawing of the dropdown items
     Private Sub ModernCombo_DrawItem(sender As Object, e As DrawItemEventArgs) Handles _
         cboFilterCategory.DrawItem, cboFilterStatus.DrawItem
 
@@ -98,6 +102,7 @@ Public Class UcSearchRecords
         End If
     End Sub
 
+    ' SEARCH: builds the query from the textbox + filters and fills the grid
     Public Sub SearchDisciplinaryRecords()
         Dim keyword As String = txtSearchQuery.Text.Trim()
         Dim selectedCategory As String = If(cboFilterCategory.SelectedItem IsNot Nothing, cboFilterCategory.SelectedItem.ToString(), "All Categories")
@@ -172,7 +177,7 @@ Public Class UcSearchRecords
         End Try
     End Sub
 
-    ' Color-codes status cells consistently with UcSanctionTracker
+    ' colors the status text
     Private Sub StyleStatusCells()
         For Each row As DataGridViewRow In dgvRecords.Rows
             Dim statusText As String = Convert.ToString(row.Cells("colSanctionStatus").Value)
@@ -189,10 +194,12 @@ Public Class UcSearchRecords
         Next
     End Sub
 
+    ' Search button
     Private Sub btnSearch_Click(sender As Object, e As EventArgs) Handles btnSearch.Click
         SearchDisciplinaryRecords()
     End Sub
 
+    ' Enter in the search box = Search
     Private Sub txtSearchQuery_KeyDown(sender As Object, e As KeyEventArgs) Handles txtSearchQuery.KeyDown
         If e.KeyCode = Keys.Enter Then
             e.SuppressKeyPress = True
@@ -200,6 +207,7 @@ Public Class UcSearchRecords
         End If
     End Sub
 
+    ' a filter changed, so search again
     Private Sub FilterDropdown_SelectedIndexChanged(sender As Object, e As EventArgs) Handles _
         cboFilterCategory.SelectedIndexChanged, cboFilterStatus.SelectedIndexChanged
 
@@ -208,6 +216,7 @@ Public Class UcSearchRecords
         End If
     End Sub
 
+    ' Reset button
     Private Sub btnResetFilters_Click(sender As Object, e As EventArgs) Handles btnResetFilters.Click
         txtSearchQuery.Clear()
         If cboFilterCategory.Items.Count > 0 Then cboFilterCategory.SelectedIndex = 0

@@ -1,9 +1,14 @@
-﻿Imports System.Data.SQLite
+' DatabaseModule.vb
+' every screen calls GetConnection() to get the database.
+' the real work (file or in-memory) is done in SqliteDatabase.vb
+
+Imports System.Data.SQLite
 
 Module DatabaseModule
-    ' Returns an OPEN SQLite connection (database is created/validated on first use).
-    ' Callers must not call Open() again.
+
+    ' gives back an OPEN connection, so don't call Open() on it again
     Public Function GetConnection() As SQLiteConnection
         Return SqliteDatabase.OpenConnection()
     End Function
+
 End Module

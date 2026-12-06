@@ -128,7 +128,10 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="DatabaseModule.vb" />
+    <Compile Include="MaintenanceData.vb" />
+    <Compile Include="Session.vb" />
     <Compile Include="SqliteDatabase.vb" />
+    <Compile Include="UiKit.vb" />
     <EmbeddedResource Include="db\001_foundation.sql">
       <LogicalName>QCU_SDOTS.db.001_foundation.sql</LogicalName>
     </EmbeddedResource>
@@ -173,6 +176,21 @@
     <Compile Include="UcLogOffense.vb">
       <SubType>UserControl</SubType>
     </Compile>
+    <Compile Include="UcMaintDepartments.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="UcMaintenance.Designer.vb">
+      <DependentUpon>UcMaintenance.vb</DependentUpon>
+    </Compile>
+    <Compile Include="UcMaintenance.vb">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="UcMaintStudents.vb">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="UcMaintUsers.vb">
+      <SubType>Code</SubType>
+    </Compile>
     <Compile Include="UcSanctionTracker.Designer.vb">
       <DependentUpon>UcSanctionTracker.vb</DependentUpon>
     </Compile>
@@ -204,6 +222,9 @@
     </EmbeddedResource>
     <EmbeddedResource Include="UcLogOffense.resx">
       <DependentUpon>UcLogOffense.vb</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="UcMaintenance.resx">
+      <DependentUpon>UcMaintenance.vb</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Include="UcSanctionTracker.resx">
       <DependentUpon>UcSanctionTracker.vb</DependentUpon>

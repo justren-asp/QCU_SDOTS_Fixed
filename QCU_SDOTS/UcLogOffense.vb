@@ -1,4 +1,11 @@
-﻿Imports System.Drawing
+﻿' UcLogOffense.vb
+' Log Offense screen. flow:
+'   1) type the student id and press Find  ->  LookupStudentRecord
+'   2) pick category / offense / warning / sanction (dropdowns load from the database)
+'   3) attach proof files (max 3)
+'   4) Save  ->  btnSaveInfraction_Click  (saves the offense + its sanction + attachments)
+
+Imports System.Drawing
 Imports System.IO
 Imports System.Linq
 Imports System.Text.RegularExpressions
@@ -32,6 +39,7 @@ Public Class UcLogOffense
 
     Private stagedFiles As New List(Of String)()
 
+    ' runs when the screen opens
     Private Sub UcLogOffense_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         lblTitle.UseMnemonic = False
         ConfigureDateTimePickers()
@@ -40,6 +48,7 @@ Public Class UcLogOffense
         SetDefaultDateAndTime()
     End Sub
 
+    ' date / time picker formats
     Private Sub ConfigureDateTimePickers()
         dtpIncidentDate.Format = DateTimePickerFormat.[Short]
         dtpIncidentTime.Format = DateTimePickerFormat.Custom
@@ -47,6 +56,7 @@ Public Class UcLogOffense
         dtpIncidentTime.ShowUpDown = True
     End Sub
 
+    ' custom drawing so the pickers match the other textboxes
     Private Sub DateTimePicker_Paint(sender As Object, e As PaintEventArgs) Handles dtpIncidentDate.Paint, dtpIncidentTime.Paint
         Dim dtp As DateTimePicker = DirectCast(sender, DateTimePicker)
         Dim bgColor As Color = Color.FromArgb(248, 250, 252)
@@ -81,6 +91,7 @@ Public Class UcLogOffense
         End Using
     End Sub
 
+    ' redraw the picker when it changes or gets focus
     Private Sub DateTimePicker_StateChanged(sender As Object, e As EventArgs) Handles _
         dtpIncidentDate.ValueChanged, dtpIncidentTime.ValueChanged,
         dtpIncidentDate.GotFocus, dtpIncidentDate.LostFocus,
@@ -89,6 +100,7 @@ Public Class UcLogOffense
         DirectCast(sender, DateTimePicker).Invalidate()
     End Sub
 
+    ' sets the incident date / time to now
     Private Sub SetDefaultDateAndTime()
         Dim nowVal As DateTime = DateTime.Now
         dtpIncidentDate.MinDate = nowVal.AddMonths(-2).Date
@@ -99,6 +111,7 @@ Public Class UcLogOffense
         dtpIncidentTime.Invalidate()
     End Sub
 
+    ' custom drawing of the dropdown items
     Private Sub ModernCombo_DrawItem(sender As Object, e As DrawItemEventArgs) Handles _
         cboCategory.DrawItem, cboSpecificOffense.DrawItem, cboWarningLevel.DrawItem, cboSanction.DrawItem
 
@@ -131,6 +144,7 @@ Public Class UcLogOffense
         End If
     End Sub
 
+    ' makes the dropdown list wide enough for the longest text
     Private Sub AdjustDropDownWidth(cbo As ComboBox, minWidth As Integer)
         Dim maxW As Integer = minWidth
         Using g As Graphics = cbo.CreateGraphics()
@@ -144,6 +158,7 @@ Public Class UcLogOffense
         cbo.DropDownWidth = Math.Min(maxW, 650)
     End Sub
 
+    ' loads Minor / Major into the category dropdown
     Private Sub LoadCategoriesFromDb()
         cboCategory.Items.Clear()
         Try
@@ -170,6 +185,7 @@ Public Class UcLogOffense
         UpdateSpecificOffensesForCategory()
     End Sub
 
+    ' loads the warning levels into the dropdown
     Private Sub LoadWarningsFromDb()
         cboWarningLevel.Items.Clear()
         Try
@@ -202,10 +218,12 @@ Public Class UcLogOffense
         UpdateSanctionsForWarning()
     End Sub
 
+    ' category changed, so reload the offense list
     Private Sub cboCategory_SelectedIndexChanged(sender As Object, e As EventArgs) Handles cboCategory.SelectedIndexChanged
         UpdateSpecificOffensesForCategory()
     End Sub
 
+    ' loads the offenses that belong to the chosen category
     Private Sub UpdateSpecificOffensesForCategory()
         Dim catItem As LookupItem = TryCast(cboCategory.SelectedItem, LookupItem)
         Dim catId As Integer = If(catItem IsNot Nothing, Convert.ToInt32(catItem.IdValue), 0)
@@ -236,10 +254,12 @@ Public Class UcLogOffense
         ToggleCustomOffenseField()
     End Sub
 
+    ' offense changed
     Private Sub cboSpecificOffense_SelectedIndexChanged(sender As Object, e As EventArgs) Handles cboSpecificOffense.SelectedIndexChanged
         ToggleCustomOffenseField()
     End Sub
 
+    ' shows the custom offense textbox only when 'Others' is picked
     Private Sub ToggleCustomOffenseField()
         Dim specItem As LookupItem = TryCast(cboSpecificOffense.SelectedItem, LookupItem)
         Dim isOthers As Boolean = (specItem IsNot Nothing AndAlso
@@ -250,10 +270,12 @@ Public Class UcLogOffense
         End If
     End Sub
 
+    ' warning level changed, so reload the sanction list
     Private Sub cboWarningLevel_SelectedIndexChanged(sender As Object, e As EventArgs) Handles cboWarningLevel.SelectedIndexChanged
         UpdateSanctionsForWarning()
     End Sub
 
+    ' loads the sanctions that belong to the chosen warning level
     Private Sub UpdateSanctionsForWarning()
         Dim warnItem As LookupItem = TryCast(cboWarningLevel.SelectedItem, LookupItem)
         Dim warnId As String = If(warnItem IsNot Nothing, Convert.ToString(warnItem.IdValue), "A")
@@ -286,10 +308,12 @@ Public Class UcLogOffense
         ToggleCustomSanctionField()
     End Sub
 
+    ' sanction changed
     Private Sub cboSanction_SelectedIndexChanged(sender As Object, e As EventArgs) Handles cboSanction.SelectedIndexChanged
         ToggleCustomSanctionField()
     End Sub
 
+    ' shows the custom sanction textbox only when 'Others' is picked
     Private Sub ToggleCustomSanctionField()
         Dim sancItem As LookupItem = TryCast(cboSanction.SelectedItem, LookupItem)
         Dim isOthers As Boolean = (sancItem IsNot Nothing AndAlso
@@ -300,6 +324,7 @@ Public Class UcLogOffense
         End If
     End Sub
 
+    ' student id box: only numbers and dash
     Private Sub txtStudentID_KeyPress(sender As Object, e As KeyPressEventArgs) Handles txtStudentID.KeyPress
         If Char.IsControl(e.KeyChar) Then Return
         If Not Char.IsDigit(e.KeyChar) AndAlso e.KeyChar <> "-"c Then
@@ -307,6 +332,7 @@ Public Class UcLogOffense
         End If
     End Sub
 
+    ' student id box: adds the dash after 2 digits (00-0000)
     Private Sub txtStudentID_TextChanged(sender As Object, e As EventArgs) Handles txtStudentID.TextChanged
         Dim digitsOnly As New String(txtStudentID.Text.Where(Function(ch) Char.IsDigit(ch)).ToArray())
         If digitsOnly.Length > 6 Then
@@ -324,10 +350,12 @@ Public Class UcLogOffense
         End If
     End Sub
 
+    ' true if the id looks like 00-0000
     Private Function IsStrictStudentId(sid As String) As Boolean
         Return Regex.IsMatch(sid, "^\d{2}-\d{4}$")
     End Function
 
+    ' makes the section look like BSIT-3A
     Private Function FormatSectionValue(rawSection As String, dept As String) As String
         Dim cleaned As String = rawSection.Trim().ToUpperInvariant()
         If cleaned = "" Then Return ""
@@ -342,10 +370,12 @@ Public Class UcLogOffense
         Return cleaned
     End Function
 
+    ' Find button
     Private Sub btnFindStudent_Click(sender As Object, e As EventArgs) Handles btnFindStudent.Click
         LookupStudentRecord()
     End Sub
 
+    ' Enter in the id box = Find
     Private Sub txtStudentID_KeyDown(sender As Object, e As KeyEventArgs) Handles txtStudentID.KeyDown
         If e.KeyCode = Keys.Enter Then
             e.SuppressKeyPress = True
@@ -353,6 +383,7 @@ Public Class UcLogOffense
         End If
     End Sub
 
+    ' STUDENT LOOKUP: finds the student in the database and fills the name / course / section
     Private Sub LookupStudentRecord()
         Dim sid As String = txtStudentID.Text.Trim()
         If sid = "" Then
@@ -396,6 +427,7 @@ Public Class UcLogOffense
         End Try
     End Sub
 
+    ' empties the student info boxes
     Private Sub ClearStudentFields()
         txtLastName.Clear()
         txtFirstName.Clear()
@@ -404,6 +436,7 @@ Public Class UcLogOffense
         txtSection.Clear()
     End Sub
 
+    ' ATTACH: choose proof files (max 3, images / pdf / word, 5 MB each)
     Private Sub btnAttachFiles_Click(sender As Object, e As EventArgs) Handles btnAttachFiles.Click
         If stagedFiles.Count >= MaxAttachments Then
             MessageBox.Show($"Only {MaxAttachments} proof attachments are allowed per infraction.", "Attachment Limit", MessageBoxButtons.OK, MessageBoxIcon.Warning)
@@ -437,6 +470,7 @@ Public Class UcLogOffense
                     If Not stagedFiles.Contains(filePath, System.StringComparer.OrdinalIgnoreCase) Then
                         stagedFiles.Add(filePath)
                         lstAttachments.Items.Add($"{info.Name} ({Math.Max(1, info.Length \ 1024)} KB)")
+                        lstAttachments.SelectedIndex = lstAttachments.Items.Count - 1
                     End If
                 Next
             End If
@@ -444,14 +478,42 @@ Public Class UcLogOffense
     End Sub
 
     Private Sub btnRemoveAttachment_Click(sender As Object, e As EventArgs) Handles btnRemoveAttachment.Click
+        RemoveSelectedAttachment()
+    End Sub
+
+    ' pressing Delete on the list also removes the file
+    Private Sub lstAttachments_KeyDown(sender As Object, e As KeyEventArgs) Handles lstAttachments.KeyDown
+        If e.KeyCode = Keys.Delete Then RemoveSelectedAttachment()
+    End Sub
+
+    ' takes the selected file out of the list AND out of stagedFiles (the list that gets saved)
+    Private Sub RemoveSelectedAttachment()
+        If lstAttachments.Items.Count = 0 Then
+            MessageBox.Show("There are no attached files to remove.", "Remove Attachment", MessageBoxButtons.OK, MessageBoxIcon.Information)
+            Return
+        End If
+
         Dim idx As Integer = lstAttachments.SelectedIndex
-        If idx < 0 Then Return
+        If idx < 0 Then
+            ' nothing clicked: if there is only one file remove it, otherwise ask to pick one
+            If lstAttachments.Items.Count = 1 Then
+                idx = 0
+            Else
+                MessageBox.Show("Click a file in the list first, then press Remove.", "Remove Attachment", MessageBoxButtons.OK, MessageBoxIcon.Information)
+                Return
+            End If
+        End If
+
+        If idx < stagedFiles.Count Then stagedFiles.RemoveAt(idx)
         lstAttachments.Items.RemoveAt(idx)
-        If idx < stagedFiles.Count Then
-            stagedFiles.RemoveAt(idx)
+
+        ' keep a file selected so the next click on Remove works again
+        If lstAttachments.Items.Count > 0 Then
+            lstAttachments.SelectedIndex = Math.Min(idx, lstAttachments.Items.Count - 1)
         End If
     End Sub
 
+    ' CLEAR: resets the whole form
     Private Sub btnClearForm_Click(sender As Object, e As EventArgs) Handles btnClearForm.Click
         txtStudentID.Clear()
         ClearStudentFields()
@@ -467,6 +529,7 @@ Public Class UcLogOffense
         UpdateSanctionsForWarning()
     End Sub
 
+    ' SAVE: checks the form, then saves offense + sanction + attachments in one transaction
     Private Sub btnSaveInfraction_Click(sender As Object, e As EventArgs) Handles btnSaveInfraction.Click
         Dim sid As String = txtStudentID.Text.Trim()
         If sid = "" OrElse Not IsStrictStudentId(sid) Then
@@ -633,6 +696,7 @@ Public Class UcLogOffense
         End Try
     End Sub
 
+    ' (not used)
     Private Sub lblSubtitle_Click(sender As Object, e As EventArgs) Handles lblSubtitle.Click
 
     End Sub

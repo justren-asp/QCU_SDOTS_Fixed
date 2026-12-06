@@ -17,7 +17,6 @@ Partial Class LoginForm
 
     <System.Diagnostics.DebuggerStepThrough()>
     Private Sub InitializeComponent()
-        Dim resources As System.ComponentModel.ComponentResourceManager = New System.ComponentModel.ComponentResourceManager(GetType(LoginForm))
         Me.tlpLoginSplit = New System.Windows.Forms.TableLayoutPanel()
         Me.panelFormLeft = New System.Windows.Forms.Panel()
         Me.panelFormCenter = New System.Windows.Forms.Panel()
@@ -281,7 +280,6 @@ Partial Class LoginForm
         Me.BackColor = System.Drawing.Color.White
         Me.ClientSize = New System.Drawing.Size(1200, 720)
         Me.Controls.Add(Me.tlpLoginSplit)
-        Me.Icon = CType(resources.GetObject("$this.Icon"), System.Drawing.Icon)
         Me.MinimumSize = New System.Drawing.Size(960, 620)
         Me.Name = "LoginForm"
         Me.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen

@@ -1,4 +1,7 @@
-﻿Imports System.IO
+﻿' LoginForm.vb
+' the first screen. checks username + password, then opens the dashboard.
+
+Imports System.IO
 Imports System.Data.SQLite
 
 Partial Public Class LoginForm
@@ -9,6 +12,7 @@ Partial Public Class LoginForm
         "remember_user.txt"
     )
 
+    ' runs when the login screen opens
     Private Sub LoginForm_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         Me.AcceptButton = btnLogin
         lblStatusMessage.Text = ""
@@ -16,7 +20,7 @@ Partial Public Class LoginForm
         LoadRememberedUser()
     End Sub
 
-    ' Called by the dashboard on log out so the next person starts from a clean login screen.
+    ' called by the dashboard on logout, so the login screen starts clean
     Public Sub PrepareForNewLogin()
         txtUsername.Clear()
         txtPassword.Clear()
@@ -25,6 +29,7 @@ Partial Public Class LoginForm
         LoadRememberedUser()
     End Sub
 
+    ' puts the quote text on top of the campus photo
     Private Sub ConfigurePhotoOverlay()
         lblQuoteText.Parent = picCampusBg
         lblQuoteOffice.Parent = picCampusBg
@@ -36,6 +41,7 @@ Partial Public Class LoginForm
         panelAccentBar.BackColor = Color.FromArgb(245, 183, 0)
     End Sub
 
+    ' fills in the username if 'Remember me' was ticked last time
     Private Sub LoadRememberedUser()
         Try
             If File.Exists(RememberFilePath) Then
@@ -55,6 +61,7 @@ Partial Public Class LoginForm
         txtUsername.Focus()
     End Sub
 
+    ' saves the username for next time (or deletes it if not ticked)
     Private Sub SaveOrClearRememberedUser(username As String)
         Try
             Dim folderPath As String = Path.GetDirectoryName(RememberFilePath)
@@ -73,6 +80,7 @@ Partial Public Class LoginForm
         End Try
     End Sub
 
+    ' Enter key in the textboxes = press Login
     Private Sub InputBox_KeyDown(sender As Object, e As KeyEventArgs) Handles txtUsername.KeyDown, txtPassword.KeyDown
         If e.KeyCode = Keys.Enter Then
             e.SuppressKeyPress = True
@@ -80,6 +88,7 @@ Partial Public Class LoginForm
         End If
     End Sub
 
+    ' LOGIN: read the textboxes, check the users table, then start the session
     Private Sub btnLogin_Click(sender As Object, e As EventArgs) Handles btnLogin.Click
         lblStatusMessage.Text = ""
 
@@ -98,6 +107,15 @@ Partial Public Class LoginForm
             Return
         End If
 
+        ' values read from the users table
+        Dim found As Boolean = False
+        Dim isActive As Boolean = True
+        Dim userId As Integer = 0
+        Dim fullName As String = ""
+        Dim roleName As String = ""
+        Dim loggedUser As String = ""
+
+        ' 1) look for the user in the database
         Try
             Using conn As SQLiteConnection = GetConnection()
                 Dim sql As String = "SELECT user_id, username, full_name, role, is_active " &
@@ -110,33 +128,49 @@ Partial Public Class LoginForm
 
                     Using reader As SQLiteDataReader = cmd.ExecuteReader()
                         If reader.Read() Then
-                            Dim isActive As Integer = If(IsDBNull(reader("is_active")), 1, Convert.ToInt32(reader("is_active")))
-                            If isActive = 0 Then
-                                lblStatusMessage.Text = "This account is inactive. Contact the administrator."
-                                Return
-                            End If
-
-                            Dim fullName As String = Convert.ToString(reader("full_name"))
-                            Dim roleName As String = Convert.ToString(reader("role"))
-                            Dim loggedUser As String = Convert.ToString(reader("username"))
-
-                            SaveOrClearRememberedUser(loggedUser)
-
-                            Dim dashboard As New MainDashboardForm()
-                            dashboard.lblLoggedUser.Text = $"{fullName} ({roleName})"
-                            dashboard.Show()
-                            Me.Hide()
-                        Else
-                            lblStatusMessage.Text = "Invalid username or password."
-                            txtPassword.SelectAll()
-                            txtPassword.Focus()
+                            found = True
+                            isActive = If(IsDBNull(reader("is_active")), True, Convert.ToInt32(reader("is_active")) = 1)
+                            userId = Convert.ToInt32(reader("user_id"))
+                            fullName = Convert.ToString(reader("full_name"))
+                            roleName = Convert.ToString(reader("role"))
+                            loggedUser = Convert.ToString(reader("username"))
                         End If
                     End Using
                 End Using
             End Using
         Catch ex As Exception
-            lblStatusMessage.Text = "Database connection failed: " & ex.Message
+            lblStatusMessage.Text = "Database error: " & ex.Message
+            Return
         End Try
+
+        ' 2) check the result
+        If Not found Then
+            lblStatusMessage.Text = "Invalid username or password."
+            txtPassword.SelectAll()
+            txtPassword.Focus()
+            Return
+        End If
+
+        If Not isActive Then
+            lblStatusMessage.Text = "This account is inactive. Contact the administrator."
+            Return
+        End If
+
+        ' 3) login ok: remember the user and open the dashboard
+        SaveOrClearRememberedUser(loggedUser)
+        Session.StartSession(userId, loggedUser, fullName, roleName)
+
+        If SqliteDatabase.IsMemoryMode Then
+            MessageBox.Show("The database file could not be opened, so the system is using temporary in-memory data." & vbCrLf &
+                            "Anything you add will be lost when the program closes." & vbCrLf & vbCrLf &
+                            "Reason: " & SqliteDatabase.MemoryModeReason,
+                            "Offline Mode", MessageBoxButtons.OK, MessageBoxIcon.Warning)
+        End If
+
+        Dim dashboard As New MainDashboardForm()
+        dashboard.lblLoggedUser.Text = $"{fullName} ({roleName})"
+        dashboard.Show()
+        Me.Hide()
     End Sub
 
 End Class

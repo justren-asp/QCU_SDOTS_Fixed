@@ -1,4 +1,8 @@
-﻿Imports System.Drawing
+﻿' UcSanctionTracker.vb
+' Sanction Tracker screen. the grid lists every sanction,
+' click a row to update its status / service hours / remarks on the right side.
+
+Imports System.Drawing
 Imports System.Data.SQLite
 
 Public Class UcSanctionTracker
@@ -7,6 +11,7 @@ Public Class UcSanctionTracker
     Private selectedLogId As Integer = 0
     Private isUpdatingCheckboxes As Boolean = False
 
+    ' runs when the screen opens
     Private Sub UcSanctionTracker_Load(sender As Object, e As EventArgs) Handles MyBase.Load
         lblTitle.UseMnemonic = False
         ConfigureGridAppearance()
@@ -14,6 +19,7 @@ Public Class UcSanctionTracker
         RefreshSanctionTracker()
     End Sub
 
+    ' colors and fonts of the grid
     Private Sub ConfigureGridAppearance()
         dgvSanctions.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(248, 250, 252)
         dgvSanctions.ColumnHeadersDefaultCellStyle.ForeColor = Color.FromArgb(51, 65, 85)
@@ -28,6 +34,7 @@ Public Class UcSanctionTracker
         dgvSanctions.DefaultCellStyle.SelectionForeColor = Color.FromArgb(15, 23, 42)
     End Sub
 
+    ' shows the service hours box only for community service sanctions
     Private Sub SetServiceHoursVisible(isVisible As Boolean)
         lblServiceHours.Visible = isVisible
         numServiceHours.Visible = isVisible
@@ -36,16 +43,19 @@ Public Class UcSanctionTracker
         End If
     End Sub
 
+    ' true if the sanction text says community service
     Private Function IsCommunityServiceSanction(sanctionText As String) As Boolean
         If String.IsNullOrWhiteSpace(sanctionText) Then Return False
         Return sanctionText.IndexOf("community service", System.StringComparison.OrdinalIgnoreCase) >= 0
     End Function
 
+    ' reloads the counts and the grid
     Public Sub RefreshSanctionTracker()
         LoadSummaryCounts()
         LoadSanctionLedger()
     End Sub
 
+    ' the numbers on top (pending, in progress, etc.)
     Private Sub LoadSummaryCounts()
         Try
             Using conn As SQLiteConnection = GetConnection()
@@ -74,6 +84,7 @@ Public Class UcSanctionTracker
         End Try
     End Sub
 
+    ' fills the grid with all sanctions
     Private Sub LoadSanctionLedger()
         Try
             Using conn As SQLiteConnection = GetConnection()
@@ -125,6 +136,7 @@ Public Class UcSanctionTracker
         End Try
     End Sub
 
+    ' colors the status text
     Private Sub StyleSanctionRows()
         For Each row As DataGridViewRow In dgvSanctions.Rows
             Dim badgeText As String = Convert.ToString(row.Cells("colStatusBadge").Value)
@@ -141,12 +153,14 @@ Public Class UcSanctionTracker
         Next
     End Sub
 
+    ' a row was clicked
     Private Sub dgvSanctions_SelectionChanged(sender As Object, e As EventArgs) Handles dgvSanctions.SelectionChanged
         If dgvSanctions.CurrentRow IsNot Nothing Then
             PopulateUpdatePanelFromRow(dgvSanctions.CurrentRow)
         End If
     End Sub
 
+    ' puts the clicked row's info in the update panel
     Private Sub PopulateUpdatePanelFromRow(row As DataGridViewRow)
         If row Is Nothing OrElse row.DataBoundItem Is Nothing Then Return
         Dim drv As DataRowView = TryCast(row.DataBoundItem, DataRowView)
@@ -170,6 +184,7 @@ Public Class UcSanctionTracker
         isUpdatingCheckboxes = False
     End Sub
 
+    ' only one status checkbox can be ticked at a time
     Private Sub StatusCheckbox_CheckedChanged(sender As Object, e As EventArgs) _
         Handles chkInProgress.CheckedChanged, chkCompletedClosed.CheckedChanged, chkEscalatedBoard.CheckedChanged
 
@@ -184,6 +199,7 @@ Public Class UcSanctionTracker
         isUpdatingCheckboxes = False
     End Sub
 
+    ' APPLY UPDATE: saves the new status / hours / remarks
     Private Sub btnApplyUpdate_Click(sender As Object, e As EventArgs) Handles btnApplyUpdate.Click
         If selectedSanctionId <= 0 Then
             MessageBox.Show("Please select a student sanction record from the ledger first.")
