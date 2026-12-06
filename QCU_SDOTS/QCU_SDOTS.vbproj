@@ -177,7 +177,7 @@
       <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="UcMaintDepartments.vb">
-      <SubType>Code</SubType>
+      <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="UcMaintenance.Designer.vb">
       <DependentUpon>UcMaintenance.vb</DependentUpon>
@@ -186,10 +186,10 @@
       <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="UcMaintStudents.vb">
-      <SubType>Code</SubType>
+      <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="UcMaintUsers.vb">
-      <SubType>Code</SubType>
+      <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="UcSanctionTracker.Designer.vb">
       <DependentUpon>UcSanctionTracker.vb</DependentUpon>
